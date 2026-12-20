@@ -1,0 +1,28 @@
+name: Alte Video-Zweige löschen
+# Videos für Instagram liegen hier kurz öffentlich (Zweige media-<slug>), weil Instagram sie von einer
+# öffentlichen Adresse abholt. Nach 3 Tagen werden die Zweige gelöscht.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: media-Zweige älter als 3 Tage löschen
+        run: |
+          now=$(date +%s)
+          for b in $(git ls-remote --heads origin 'media-*' | awk '{print $2}' | sed 's#refs/heads/##'); do
+            git fetch -q --depth 1 origin "refs/heads/$b"
+            ts=$(git log -1 --format=%ct FETCH_HEAD)
+            if [ $((now - ts)) -gt 259200 ]; then
+              git push -q origin --delete "$b" && echo "gelöscht: $b"
+            else
+              echo "bleibt: $b"
+            fi
+          done
